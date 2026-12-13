@@ -1,0 +1,142 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tape Lab</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0b0712"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Tape Lab">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0712;--card:#150e22;--line:#2a1d44;--tx:#efe9ff;--mut:#8f82ad;--a:#9b30ff;--g:#ffc933;--ok:#3ddc97;--bad:#ff4d6d}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(circle at 85% -10%,#2f1060,transparent 45%),var(--bg);color:var(--tx);font:15px Inter,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));min-height:100vh}
+h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.05em;text-transform:uppercase}
+h1{font-size:26px}h1 span{color:var(--g)}h2{font-size:22px;margin:6px 0}h3{font-size:17px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;max-width:900px;margin:auto}
+main{max-width:900px;margin:auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--a);border-radius:4px;padding:13px;margin:10px 0}
+.card.link{cursor:pointer}.mut,small{color:var(--mut)}
+.bar{height:8px;background:#241838;border-radius:4px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),var(--g))}
+.big{font:64px Anton,Impact,sans-serif;color:var(--g);line-height:1;text-shadow:3px 3px 0 var(--a)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}.grid b{font:26px Anton,sans-serif;display:block}
+.rw{display:flex;justify-content:space-between;align-items:center;gap:8px}.rw>div:first-child{min-width:0;overflow-wrap:anywhere}
+button{font:inherit;color:var(--tx);background:#241838;border:1px solid var(--line);border-radius:4px;padding:8px 12px;cursor:pointer}
+button.pri{background:var(--a);border-color:var(--a);font-weight:600}button.ghost{background:none}button.bad{color:var(--bad)}
+.acts{display:flex;gap:4px;flex-shrink:0}.acts button{padding:6px 9px}
+input,select,textarea{width:100%;font:inherit;color:var(--tx);background:#0f0a19;border:1px solid var(--line);border-radius:4px;padding:10px;margin:4px 0 10px}
+input[type=checkbox]{width:auto;margin:0 6px 0 0}textarea{min-height:70px}
+.tag{font-size:12px;border:1px solid var(--g);color:var(--g);padding:1px 6px;border-radius:3px;white-space:nowrap}.ok{color:var(--ok)}.warn{color:var(--bad)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:12px 0}.tabs button{white-space:nowrap}.tabs .on{background:var(--a);border-color:var(--a)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0d0818f2;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(8px)}
+nav a{flex:1;text-align:center;padding:12px 2px;color:var(--mut);text-decoration:none;font-size:12px;text-transform:uppercase;letter-spacing:.05em}nav a.on{color:var(--g);box-shadow:inset 0 3px var(--a)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal i{display:block}.cal b.h{color:var(--mut);font-size:11px;text-align:center}
+.day{padding:10px 0;position:relative;text-align:center}.day.sel{background:var(--a)}.day b{position:absolute;top:2px;right:4px;font-size:10px;color:var(--g)}
+#modal{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;justify-content:center;z-index:9}#modal[hidden]{display:none}
+.sheet{background:var(--card);border-top:3px solid var(--a);width:100%;max-width:560px;max-height:90vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet .row{display:flex;gap:8px;justify-content:flex-end}.sheet>label{font-size:13px;color:var(--mut);display:block}.chip{display:inline-block;margin:0 10px 8px 0}
+.auth{max-width:340px;margin:12vh auto;padding:0 16px;text-align:center}
+</style></head><body>
+<header><h1>Tape <span>Lab</span></h1><button class="ghost" id="out" hidden onclick="sb.auth.signOut().then(()=>location.reload())">Déconnexion</button></header>
+<main id="app"></main>
+<nav id="nav" hidden><a href="#home">Accueil</a><a href="#projects">Projets</a><a href="#cal">Agenda</a><a href="#artists">Artistes</a><a href="#arch">Archives</a></nav>
+<div id="modal" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ====== CONFIG : remplace par tes valeurs Supabase (Project Settings > API) ======
+const SB_URL='https://supabase.com/dashboard/project/fjtedmsesejosvtwdfmg',SB_KEY='sb_publishable_FClk_uH7mHKooTvSLiS5fQ_Ba-LPAk9';
+// =================================================================================
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let U,R=[],view={};
+const STAT=['Idée','Beat','Enregistrement','Mix','Master','Terminé'],PCT=[0,20,45,70,90,100];
+const S={
+project:{t:'Projet',f:[['name','Nom de la tape','text'],['deadline','Date de sortie','date'],['budget','Budget (FCFA)','number'],['notes','Notes','textarea']]},
+artist:{t:'Artiste',f:[['name','Nom','text'],['contact','Contact / @','text']]},
+track:{t:'Morceau',f:[['title','Titre','text'],['status','Statut','select',STAT],['artists','Artistes','artists'],['bpm','BPM','number'],['deadline','Échéance','date']]},
+task:{t:'Tâche',f:[['title','Tâche','text'],['due','Échéance','date'],['done','Terminée','check']]},
+link:{t:'Fichier',f:[['label','Nom','text'],['url','Lien Google Drive / fichier','url']]},
+expense:{t:'Dépense',f:[['label','Libellé','text'],['amount','Montant (FCFA)','number'],['date','Date','date']]},
+credit:{t:'Crédit / accord',f:[['person','Personne','text'],['role','Rôle (prod, feat, mix…)','text'],['split','Part %','number'],['contract','Contrat','select',['À rédiger','À signer','Signé']],['url','Lien du contrat','url']]}};
+const q=(k,p)=>R.filter(r=>r.kind===k&&(p===undefined||r.project_id===p)),d=r=>r.data,get=id=>R.find(r=>r.id===id);
+const tp=t=>PCT[Math.max(0,STAT.indexOf(d(t).status))],avg=T=>T.length?Math.round(T.reduce((a,t)=>a+tp(t),0)/T.length):0;
+const pp=id=>avg(q('track',id)),live=()=>q('project').filter(p=>!d(p).archived),gp=()=>avg(live().flatMap(p=>q('track',p.id)));
+const fmt=n=>Number(n||0).toLocaleString('fr-FR')+' F',fd=s=>s?new Date(s+'T00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'short'}):'';
+const bar=p=>`<div class=bar><i style="width:${p}%"></i></div>`,sum=(L,k)=>L.reduce((a,r)=>a+Number(d(r)[k]||0),0);
+const names=ids=>(ids||[]).map(i=>get(i)&&d(get(i)).name).filter(Boolean).join(', ');
+const ev=()=>live().flatMap(p=>[...(d(p).deadline?[{date:d(p).deadline,t:'Sortie · '+d(p).name,pid:p.id}]:[]),
+ ...q('task',p.id).filter(x=>d(x).due).map(x=>({date:d(x).due,t:d(x).title,s:d(p).name,pid:p.id,done:d(x).done})),
+ ...q('track',p.id).filter(x=>d(x).deadline).map(x=>({date:d(x).deadline,t:'♪ '+d(x).title,s:d(p).name,pid:p.id,done:d(x).status==='Terminé'}))]).sort((a,b)=>a.date<b.date?-1:1);
+const evRow=e=>`<div class="card link" onclick="location.hash='p/${e.pid}'"><div class=rw><div class="${e.done?'mut':''}">${e.done?'✓ ':''}${esc(e.t)}<br><small>${esc(e.s||'')}</small></div><span class=tag>${fd(e.date)}</span></div></div>`;
+
+async function load(){const{data,error}=await sb.from('records').select('*').order('created_at');if(error)return alert(error.message);R=data}
+async function save(kind,pid,data,id){const{error}=id?await sb.from('records').update({data}).eq('id',id):await sb.from('records').insert({kind,project_id:pid,data});if(error)alert(error.message);await load();render()}
+const upd=(id,patch)=>save(0,0,{...d(get(id)),...patch},id);
+async function rm(id){if(!confirm('Supprimer définitivement ?'))return;await sb.from('records').delete().eq('id',id);if(location.hash.includes(id))location.hash='projects';await load();render()}
+const edit=id=>form(get(id).kind,get(id).project_id,get(id)),closeM=()=>$('#modal').hidden=true;
+
+function form(kind,pid,rec){const s=S[kind],v=rec?d(rec):{};
+ const f=s.f.map(([k,l,t,o])=>{const x=v[k]??'';let i;
+  if(t=='textarea')i=`<textarea name=${k}>${esc(x)}</textarea>`;
+  else if(t=='select')i=`<select name=${k}>${o.map(a=>`<option ${a==x?'selected':''}>${a}</option>`).join('')}</select>`;
+  else if(t=='check')i=`<input type=checkbox name=${k} ${x?'checked':''}>`;
+  else if(t=='artists')i=(q('artist').map(a=>`<label class=chip><input type=checkbox name=${k} value=${a.id} ${(x||[]).includes(a.id)?'checked':''}>${esc(d(a).name)}</label>`).join('')||'<small>Ajoute d’abord des artistes (onglet Artistes).</small>')+'<br>';
+  else i=`<input name=${k} type=${t} value="${esc(x)}" ${k=='name'||k=='title'?'required':''} ${t=='number'?'step=any inputmode=decimal':''}>`;
+  return `<label>${l}</label>${i}`}).join('');
+ $('#modal').innerHTML=`<form class=sheet onsubmit="return sub(event,'${kind}','${pid||''}','${rec?rec.id:''}')"><h3>${rec?'Modifier':'Nouveau'} · ${s.t}</h3><br>${f}<div class=row><button type=button class=ghost onclick=closeM()>Annuler</button><button class=pri>Enregistrer</button></div></form>`;$('#modal').hidden=false}
+async function sub(e,kind,pid,id){e.preventDefault();const fm=e.target,data=id?{...d(get(id))}:{};
+ for(const[k,,t]of S[kind].f)data[k]=t=='check'?fm.elements[k].checked:t=='artists'?[...fm.querySelectorAll(`[name=${k}]:checked`)].map(i=>i.value):fm.elements[k].value;
+ closeM();await save(kind,pid||null,data,id||undefined);return false}
+
+const LINE={
+ track:r=>`<b>${esc(d(r).title)}</b> <span class=tag>${tp(r)}%</span> ${d(r).bpm?`<small>${d(r).bpm} BPM</small>`:''}<br><small>${esc(names(d(r).artists))||'Solo'} ${d(r).deadline?'· '+fd(d(r).deadline):''}</small>${bar(tp(r))}<select onchange="upd('${r.id}',{status:this.value})">${STAT.map(s=>`<option ${s==d(r).status?'selected':''}>${s}</option>`).join('')}</select>`,
+ task:r=>`<label><input type=checkbox ${d(r).done?'checked':''} onchange="upd('${r.id}',{done:this.checked})"><span class="${d(r).done?'mut':''}">${esc(d(r).title)}</span></label> <small>${d(r).due?'· '+fd(d(r).due):''}</small>`,
+ link:r=>`<a style="color:var(--g)" href="${esc(d(r).url)}" target=_blank rel=noopener>🔗 ${esc(d(r).label)}</a>`,
+ expense:r=>`${esc(d(r).label)} <small>${fd(d(r).date)}</small><br><b>${fmt(d(r).amount)}</b>`,
+ credit:r=>`<b>${esc(d(r).person)}</b> <small>${esc(d(r).role)}</small> ${d(r).split?`<span class=tag>${d(r).split}%</span>`:''}<br><small class="${d(r).contract=='Signé'?'ok':'warn'}">${d(r).contract}</small> ${d(r).url?`<a style="color:var(--g)" href="${esc(d(r).url)}" target=_blank rel=noopener>contrat</a>`:''}`,
+ artist:r=>{const T=q('track').filter(t=>(d(t).artists||[]).includes(r.id));return `<b>${esc(d(r).name)}</b> <small>${esc(d(r).contact)}</small><br><small>${T.length?T.map(t=>esc(d(t).title)).join(' · '):'Aucune collab'}</small>`}};
+const row=r=>`<div class=card><div class=rw><div>${LINE[r.kind](r)}</div><span class=acts><button onclick="edit('${r.id}')">✎</button><button class=bad onclick="rm('${r.id}')">✕</button></span></div></div>`;
+const add=(k,p)=>`<button class=pri onclick="form('${k}','${p||''}')">+ ${S[k].t}</button>`;
+
+function home(){const P=live(),Ids=P.map(p=>p.id),T=P.flatMap(p=>q('track',p.id)),K=P.flatMap(p=>q('task',p.id)),E=P.flatMap(p=>q('expense',p.id)),today=new Date().toISOString().slice(0,10);
+ const late=K.filter(t=>!d(t).done&&d(t).due&&d(t).due<today).length;
+ return `<h2>Avancement global</h2><div class=card><div class=big>${gp()}%</div>${bar(gp())}</div>
+ <div class=grid><div class=card><b>${P.length}</b><small>projets actifs</small></div><div class=card><b>${T.filter(t=>tp(t)==100).length}/${T.length}</b><small>morceaux finis</small></div>
+ <div class=card><b>${K.filter(t=>d(t).done).length}/${K.length}</b><small>tâches faites${late?` · <span class=warn>${late} en retard</span>`:''}</small></div>
+ <div class=card><b>${fmt(sum(E,'amount'))}</b><small>dépensé / ${fmt(sum(P,'budget'))}</small></div></div>
+ <h2 style="margin-top:18px">Prochaines échéances</h2>${ev().filter(e=>!e.done&&e.date>=today).slice(0,6).map(evRow).join('')||'<p class=mut>Rien de prévu.</p>'}`}
+function plist(){return `<div class=rw><h2>Projets</h2>${add('project')}</div>`+(live().map(p=>`<div class="card link" onclick="location.hash='p/${p.id}'"><div class=rw><h3>${esc(d(p).name)}</h3><span class=tag>${pp(p.id)}%</span></div>${bar(pp(p.id))}<small>${q('track',p.id).length} morceaux · ${d(p).deadline?'sortie '+fd(d(p).deadline):'sans date'}</small></div>`).join('')||'<p class=mut>Crée ta première tape.</p>')}
+function proj(id){const p=get(id);if(!p)return plist();const t=view.tab||'track',I=q(t,id),B=Number(d(p).budget||0),X=sum(q('expense',id),'amount');
+ const TABS=[['track','Morceaux'],['task','Tâches'],['link','Fichiers'],['expense','Budget'],['credit','Crédits']];
+ let top='';
+ if(t=='expense')top=`<div class=card><div class=rw><span>Budget ${fmt(B)}</span><b class="${X>B&&B?'warn':'ok'}">Reste ${fmt(B-X)}</b></div>${bar(B?Math.min(100,Math.round(X/B*100)):0)}<small>Dépensé : ${fmt(X)}</small></div>`;
+ if(t=='credit'){const s=sum(I,'split');top=`<small class="${s==100?'ok':'warn'}">Parts attribuées : ${s}% ${s==100?'✓':'(devrait faire 100%)'}</small>`}
+ return `<small><a href="#projects" style="color:var(--mut)">← Projets</a></small><div class=rw><h2>${esc(d(p).name)}</h2><span class=tag>${pp(id)}%</span></div>${bar(pp(id))}
+ <small>${d(p).deadline?'Sortie '+fd(d(p).deadline):''} ${esc(d(p).notes)}</small>
+ <div class=tabs>${TABS.map(([k,l])=>`<button class="${k==t?'on':''}" onclick="view.tab='${k}';render()">${l}</button>`).join('')}</div>
+ <div class=rw style="margin-bottom:8px">${add(t,id)}</div>${top}${I.map(row).join('')||'<p class=mut>Rien pour l’instant.</p>'}
+ <div class=rw style="margin-top:22px"><button onclick="edit('${id}')">Modifier</button><button onclick="upd('${id}',{archived:true});location.hash='arch'">Archiver</button><button class=bad onclick="rm('${id}')">Supprimer</button></div>`}
+function cal(){const m=view.m||(view.m=new Date(new Date().setDate(1))),y=m.getFullYear(),mo=m.getMonth(),first=(new Date(y,mo,1).getDay()+6)%7,n=new Date(y,mo+1,0).getDate(),E=ev();
+ const iso=i=>`${y}-${String(mo+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;let c='<i></i>'.repeat(first);
+ for(let i=1;i<=n;i++){const k=E.filter(e=>e.date==iso(i)).length;c+=`<button class="day ${view.d==iso(i)?'sel':''}" onclick="view.d='${iso(i)}';render()">${i}${k?`<b>${k}</b>`:''}</button>`}
+ return `<div class=rw><button onclick="view.m=new Date(${y},${mo-1},1);render()">‹</button><h2>${m.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</h2><button onclick="view.m=new Date(${y},${mo+1},1);render()">›</button></div><br>
+ <div class=cal>${['L','M','M','J','V','S','D'].map(x=>`<b class=h>${x}</b>`).join('')}${c}</div><br>
+ ${view.d?`<h3>${fd(view.d)}</h3>`+(E.filter(e=>e.date==view.d).map(evRow).join('')||'<p class=mut>Rien ce jour-là.</p>'):'<p class=mut>Touche un jour pour voir les échéances.</p>'}`}
+const alist=()=>`<div class=rw><h2>Artistes</h2>${add('artist')}</div>`+(q('artist').map(row).join('')||'<p class=mut>Ajoute les artistes avec qui tu collabores.</p>');
+const arch=()=>`<h2>Archives</h2>`+(q('project').filter(p=>d(p).archived).map(p=>`<div class=card><div class=rw><div><b>${esc(d(p).name)}</b> <span class=tag>${pp(p.id)}%</span><br><small>${q('track',p.id).length} morceaux · ${fmt(sum(q('expense',p.id),'amount'))} dépensés</small></div><span class=acts><button onclick="location.hash='p/${p.id}'">Voir</button><button onclick="upd('${p.id}',{archived:false})">Restaurer</button></span></div></div>`).join('')||'<p class=mut>Aucun projet archivé.</p>');
+
+function render(){const h=location.hash.slice(1)||'home',V={home,projects:plist,cal,artists:alist,arch};
+ $('#app').innerHTML=h.startsWith('p/')?proj(h.slice(2)):(V[h]||home)();
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash=='#'+(h.startsWith('p/')?'projects':h)))}
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+
+function authUI(msg=''){$('#app').innerHTML=`<form class=auth onsubmit="return false"><h2>Connexion</h2><br><input id=em type=email placeholder="Email" autocomplete=email><input id=pw type=password placeholder="Mot de passe (6+ car.)" autocomplete=current-password>
+<p class=warn>${esc(msg)}</p><button class=pri style="width:100%" onclick="auth(1)">Se connecter</button><br><br><button class=ghost onclick="auth(0)">Créer le compte</button></form>`}
+async function auth(login){const c={email:$('#em').value,password:$('#pw').value},{error}=login?await sb.auth.signInWithPassword(c):await sb.auth.signUp(c);
+ if(error)return authUI(error.message);const{data}=await sb.auth.getSession();data.session?boot():authUI('Compte créé : confirme ton email puis connecte-toi.')}
+async function boot(){if(SB_URL.includes('VOTRE'))return $('#app').innerHTML='<p class=warn>Renseigne SB_URL et SB_KEY dans index.html (voir README).</p>';
+ const{data}=await sb.auth.getSession();U=data.session?.user;if(!U)return authUI();
+ $('#nav').hidden=$('#out').hidden=false;await load();render();
+ sb.channel('r').on('postgres_changes',{event:'*',schema:'public',table:'records'},()=>load().then(render)).subscribe()}
+document.addEventListener('visibilitychange',()=>U&&!document.hidden&&load().then(render));
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+boot();
+</script></body></html>
